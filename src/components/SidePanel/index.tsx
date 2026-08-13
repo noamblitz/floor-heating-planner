@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { parseDxfEntities, placeDxfInDrawing } from '../../geometry/dxfHelpers';
 import { mmToMeters } from '../../geometry/length';
+import { PIPE_BEND_RADIUS_MM } from '../../pipeSpec';
 import { UFH_STORE_STORAGE_KEY, partializeStoreState, useStore } from '../../state/store';
 import HeatTab from './HeatTab';
 import ZoneCard from './ZoneCard';
@@ -40,12 +41,15 @@ export default function SidePanel() {
         calibration,
         maxCircuitLengthM,
         defaultSpacingMm,
+        defaultPaddingMm,
         background,
         toolMode,
         setToolMode,
         setBackground,
         setMaxCircuitLength,
         setDefaultSpacing,
+        setDefaultPadding,
+        applyHeatPumpPreset,
         setManifoldRotation,
         startCalibration,
         finishCalibration,
@@ -82,7 +86,7 @@ export default function SidePanel() {
             try {
                 const parsed = JSON.parse(loadEvent.target?.result as string);
                 if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.zones)) {
-                    setProjectError('Not a valid UFH Designer project file.');
+                    setProjectError('Not a valid Floor Heating Planner project file.');
                     return;
                 }
                 if (!window.confirm('Loading a project replaces your current work. Continue?')) return;
@@ -92,7 +96,7 @@ export default function SidePanel() {
                 );
                 window.location.reload();
             } catch (error) {
-                setProjectError('Failed to load project file. Make sure it is a valid exported UFH Designer file.');
+                setProjectError('Failed to load project file. Make sure it is a valid exported Floor Heating Planner file.');
                 console.error(error);
             }
         };
@@ -194,7 +198,7 @@ export default function SidePanel() {
     return (
         <div className="side-panel">
             <div className="panel-header">
-                <h1><Thermometer /> UFH Designer</h1>
+                <h1><Thermometer /> Floor Heating Planner</h1>
             </div>
 
             <div className="side-panel-tabs">
@@ -354,6 +358,31 @@ export default function SidePanel() {
                             />
                             <span>mm</span>
                         </div>
+                        <div className="setting-row">
+                            <label>Default wall padding:</label>
+                            <input
+                                type="number"
+                                min={0}
+                                max={500}
+                                value={defaultPaddingMm}
+                                onChange={(event) => setDefaultPadding(Number(event.target.value))}
+                            />
+                            <span>mm</span>
+                        </div>
+                        <div
+                            className="setting-row"
+                            title="Fixed pipe property (16 mm PEX-AL-PEX): every bend in spirals and leaders is drawn and measured at no less than this radius."
+                        >
+                            <label>Pipe bend radius:</label>
+                            <span>{PIPE_BEND_RADIUS_MM} mm (16 mm PEX)</span>
+                        </div>
+                        <button
+                            className="btn"
+                            onClick={applyHeatPumpPreset}
+                            title="Heat-pump water runs cool (≈35 °C), so floors need tighter 100 mm spacing, 150 mm wall padding, 100 m max loops and 35/30 °C design temperatures. Spacing and padding of zones you already drew are left alone."
+                        >
+                            <Flame /> Apply heat-pump preset
+                        </button>
                         <div className="setting-row">
                             <label>Manifold angle:</label>
                             <input

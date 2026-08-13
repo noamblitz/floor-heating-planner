@@ -46,6 +46,20 @@ const DEFAULT_ZONE_PADDING_MM = 100;
 const DEFAULT_ZONE_CONNECTION_CORNER: ZoneConnectionCorner = 'bottom-left';
 
 /**
+ * Project defaults for a low-temperature heat-pump system (≈35 °C water, 16 mm
+ * PEX at 100 m max loops): the tighter 100 mm spacing compensates for the low
+ * supply temperature, and the wider 150 mm wall padding keeps the denser field
+ * clear of walls and skirting. Exported so UI and tests share one source.
+ */
+export const HEAT_PUMP_PRESET = {
+  defaultSpacingMm: 100,
+  defaultPaddingMm: 150,
+  maxCircuitLengthM: 100,
+  supplyTempC: 35,
+  returnTempC: 30,
+} as const;
+
+/**
  * Historically each connection corner was hard-wired to a single manifold edge:
  * bottom-left/top-right left the manifold vertically, bottom-right/top-left left
  * horizontally. Keeping those as the defaults means existing designs look
@@ -71,6 +85,8 @@ interface StoreState {
   pxPerMm: number;
   maxCircuitLengthM: number;
   defaultSpacingMm: number;
+  /** Keep-out margin from the zone boundary that new zones start with, mm. */
+  defaultPaddingMm: number;
   /** Flow-water supply temperature at the manifold, °C. */
   supplyTempC: number;
   /** Flow-water return temperature at the manifold, °C. */
@@ -166,6 +182,14 @@ interface StoreState {
   rescaleBackground: (factor: number, anchor: Point) => void;
   setMaxCircuitLength: (m: number) => void;
   setDefaultSpacing: (mm: number) => void;
+  setDefaultPadding: (mm: number) => void;
+  /**
+   * Fill the project defaults for a low-temperature heat-pump system: tight
+   * 100 mm spacing, 150 mm wall padding, 100 m loops, 35/30 °C water. Existing
+   * zones keep whatever they have — presets seed defaults, they don't restyle
+   * finished work.
+   */
+  applyHeatPumpPreset: () => void;
   setSupplyTempC: (celsius: number) => void;
   setReturnTempC: (celsius: number) => void;
   setFlowLpmPer100m: (lpm: number) => void;
@@ -204,6 +228,8 @@ export interface PersistedStoreState {
   schemaVersion: number;
   maxCircuitLengthM: number;
   defaultSpacingMm: number;
+  /** Absent in older saves; merge falls back to the built-in default. */
+  defaultPaddingMm?: number;
   supplyTempC: number;
   returnTempC: number;
   flowLpmPer100m: number;
@@ -700,6 +726,7 @@ export function partializeStoreState(state: StoreState): PersistedStoreState {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     maxCircuitLengthM: state.maxCircuitLengthM,
     defaultSpacingMm: state.defaultSpacingMm,
+    defaultPaddingMm: state.defaultPaddingMm,
     supplyTempC: state.supplyTempC,
     returnTempC: state.returnTempC,
     flowLpmPer100m: state.flowLpmPer100m,
@@ -744,6 +771,7 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
   pxPerMm: DEFAULT_PX_PER_MM,
   maxCircuitLengthM: 100,
   defaultSpacingMm: 150,
+  defaultPaddingMm: DEFAULT_ZONE_PADDING_MM,
   supplyTempC: 40,
   returnTempC: 35,
   flowLpmPer100m: 2,
@@ -823,7 +851,7 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
       color: ZONE_COLORS[colorIdx],
       polygon: { points: drawingPoints },
       spacingMm: defaultSpacingMm,
-      paddingMm: DEFAULT_ZONE_PADDING_MM,
+      paddingMm: get().defaultPaddingMm,
       connectionCorner: DEFAULT_ZONE_CONNECTION_CORNER,
       startDirection: DEFAULT_ZONE_START_DIRECTION,
       spiral: null,
@@ -865,7 +893,7 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
       color: ZONE_COLORS[colorIdx],
       polygon: rectPolygon(drawRectStart, pt),
       spacingMm: defaultSpacingMm,
-      paddingMm: DEFAULT_ZONE_PADDING_MM,
+      paddingMm: get().defaultPaddingMm,
       connectionCorner: DEFAULT_ZONE_CONNECTION_CORNER,
       startDirection: DEFAULT_ZONE_START_DIRECTION,
       spiral: null,
@@ -1168,6 +1196,17 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
 
   setDefaultSpacing: (mm) => set({ defaultSpacingMm: mm }),
 
+  setDefaultPadding: (mm) => set({ defaultPaddingMm: Math.max(0, mm) }),
+
+  applyHeatPumpPreset: () =>
+    set({
+      defaultSpacingMm: HEAT_PUMP_PRESET.defaultSpacingMm,
+      defaultPaddingMm: HEAT_PUMP_PRESET.defaultPaddingMm,
+      maxCircuitLengthM: HEAT_PUMP_PRESET.maxCircuitLengthM,
+      supplyTempC: HEAT_PUMP_PRESET.supplyTempC,
+      returnTempC: HEAT_PUMP_PRESET.returnTempC,
+    }),
+
   setSupplyTempC: (celsius) => set({ supplyTempC: celsius }),
 
   setReturnTempC: (celsius) => set({ returnTempC: celsius }),
@@ -1265,6 +1304,7 @@ export type TrackedState = Pick<
   StoreState,
   | 'maxCircuitLengthM'
   | 'defaultSpacingMm'
+  | 'defaultPaddingMm'
   | 'supplyTempC'
   | 'returnTempC'
   | 'flowLpmPer100m'
@@ -1277,6 +1317,7 @@ function trackDocumentState(state: StoreState): TrackedState {
   return {
     maxCircuitLengthM: state.maxCircuitLengthM,
     defaultSpacingMm: state.defaultSpacingMm,
+    defaultPaddingMm: state.defaultPaddingMm,
     supplyTempC: state.supplyTempC,
     returnTempC: state.returnTempC,
     flowLpmPer100m: state.flowLpmPer100m,
