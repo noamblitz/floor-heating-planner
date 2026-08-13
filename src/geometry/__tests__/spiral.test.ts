@@ -26,56 +26,63 @@ describe('generateSerpentine – degenerate inputs', () => {
   });
 });
 
-describe('generateSerpentine – pass count', () => {
-  it('generates an even number of passes for a 400×300 rect at 50 px spacing (V passes)', () => {
+describe('generateSerpentine – supply/return stubs', () => {
+  // Both stubs terminate ON the manifold-facing zone boundary (not half a
+  // spacing inside it): that is where the leader pipes pick them up. Laterally
+  // they sit half a spacing in from the zone edge, one pipe spacing apart.
+  it('ends both stubs on the bottom edge for a 400×300 rect, manifold below (V passes)', () => {
     const spacing = 50;
     const hint = { x: 200, y: 10000 }; // far below → manifoldAtBottom
     const path = generateSerpentine(rect(400, 300), spacing, hint);
     expect(path.length).toBeGreaterThan(4);
 
-    // Both endpoints stay near the manifold-facing edge.
-    // With rounded corners, the centerline sits half-spacing from the wall.
     const start = path[0];
     const end = path[path.length - 1];
-    expect(start.y).toBeCloseTo(300 - spacing / 2, 0);
-    expect(end.y).toBeCloseTo(300 - spacing * 1.5, 0);
+    expect(start.y).toBeCloseTo(300, 0);
+    expect(end.y).toBeCloseTo(300, 0);
+    expect(start.x).toBeCloseTo(spacing / 2, 0);
+    expect(end.x).toBeCloseTo(spacing * 1.5, 0);
   });
 
-  it('generates an even number of passes for a 300×400 rect at 50 px spacing (H passes)', () => {
+  it('ends both stubs on the left edge for a 300×400 rect, manifold left (H passes)', () => {
     const spacing = 50;
     const hint = { x: -10000, y: 200 }; // far left → manifoldAtLeft
     const path = generateSerpentine(rect(300, 400), spacing, hint);
     expect(path.length).toBeGreaterThan(4);
 
-    // Both endpoints stay near the manifold-facing edge.
     const start = path[0];
     const end = path[path.length - 1];
-    expect(start.x).toBeCloseTo(spacing / 2, 0);
-    expect(end.x).toBeCloseTo(spacing * 1.5, 0);
+    expect(start.x).toBeCloseTo(0, 0);
+    expect(end.x).toBeCloseTo(0, 0);
+    expect(start.y).toBeCloseTo(spacing / 2, 0);
+    expect(end.y).toBeCloseTo(spacing * 1.5, 0);
   });
 });
 
 describe('generateSerpentine – both endpoints near manifold edge', () => {
-  it('V passes – both ends at the bottom for a wide zone', () => {
+  it('V passes – both ends on the bottom edge for a wide zone', () => {
     const spacing = 60;
     const hint = { x: 200, y: 9999 }; // manifold far below
     const path = generateSerpentine(rect(600, 300), spacing, hint);
     expect(path.length).toBeGreaterThan(2);
     const start = path[0];
     const end = path[path.length - 1];
-    expect(Math.abs(start.y - (300 - spacing / 2))).toBeLessThan(5);
-    expect(Math.abs(end.y - (300 - spacing * 1.5))).toBeLessThan(5);
+    // Stubs sit on the manifold-facing boundary, one spacing apart laterally.
+    expect(Math.abs(start.y - 300)).toBeLessThan(5);
+    expect(Math.abs(end.y - 300)).toBeLessThan(5);
+    expect(Math.abs(end.x - start.x)).toBeCloseTo(spacing, 0);
   });
 
-  it('H passes – both ends at the left for a tall zone', () => {
+  it('H passes – both ends on the left edge for a tall zone', () => {
     const spacing = 60;
     const hint = { x: -9999, y: 300 }; // manifold far left
     const path = generateSerpentine(rect(300, 600), spacing, hint);
     expect(path.length).toBeGreaterThan(2);
     const start = path[0];
     const end = path[path.length - 1];
-    expect(Math.abs(start.x - spacing / 2)).toBeLessThan(5);
-    expect(Math.abs(end.x - spacing * 1.5)).toBeLessThan(5);
+    expect(Math.abs(start.x)).toBeLessThan(5);
+    expect(Math.abs(end.x)).toBeLessThan(5);
+    expect(Math.abs(end.y - start.y)).toBeCloseTo(spacing, 0);
   });
 
   it('turns in the center and returns toward the manifold side', () => {
