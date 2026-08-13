@@ -1,0 +1,43 @@
+import { expect, test } from '@playwright/test';
+
+// The app autosaves to localStorage (zustand persist); start every test clean
+// so state never bleeds between tests or runs.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('/');
+});
+
+test('app loads with the drawing toolbar', async ({ page }) => {
+  await expect(page).toHaveTitle('Floor Heating Planner');
+  for (const label of ['Select', 'Manifold', 'Polygon zone', 'Rect zone', 'Route Leaders', 'Measure']) {
+    await expect(page.getByRole('button', { name: label })).toBeVisible();
+  }
+});
+
+test('place manifold, draw a rect zone, and get a spiral with a real length', async ({ page }) => {
+  const canvas = page.locator('.konvajs-content');
+  await expect(canvas).toBeVisible();
+
+  // Place the manifold below where the room will go.
+  await page.getByRole('button', { name: 'Manifold' }).click();
+  await canvas.click({ position: { x: 500, y: 620 } });
+  await expect(page.getByText('Manifold placed')).toBeVisible();
+
+  // Draw a rectangle zone: two corner clicks. At the default scale of
+  // 10 mm per screen pixel this is a 4.4 m x 3.0 m room.
+  await page.getByRole('button', { name: 'Rect zone' }).click();
+  await canvas.click({ position: { x: 200, y: 150 } });
+  await canvas.click({ position: { x: 640, y: 450 } });
+
+  // The Zones tab of the side panel shows the zone with a generated spiral length.
+  await page.locator('.side-panel-tab', { hasText: 'Zones' }).click();
+  const lengths = page.locator('.zone-lengths').first();
+  await expect(lengths).toBeVisible();
+  await expect(lengths).toContainText('Total:');
+
+  const text = (await lengths.textContent()) ?? '';
+  const spiralMeters = Number(/spiral\s+([\d.]+)m/.exec(text)?.[1]);
+  // A 13 m² room must hold tens of meters of pipe — anything tiny means the
+  // generator silently failed.
+  expect(spiralMeters).toBeGreaterThan(10);
+});
