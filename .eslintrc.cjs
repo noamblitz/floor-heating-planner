@@ -15,5 +15,8 @@ module.exports = {
       { allowConstantExport: true },
     ],
     '@typescript-eslint/no-explicit-any': 'warn',
+    // `while (true)` ring-walk loops in the spiral generator are idiomatic;
+    // only constant conditions outside loops stay errors.
+    'no-constant-condition': ['error', { checkLoops: false }],
   },
 };
