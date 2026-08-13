@@ -41,3 +41,19 @@ test('place manifold, draw a rect zone, and get a spiral with a real length', as
   // generator silently failed.
   expect(spiralMeters).toBeGreaterThan(10);
 });
+
+test('undo removes a drawn zone, redo restores it', async ({ page }) => {
+  const canvas = page.locator('.konvajs-content');
+  await page.getByRole('button', { name: 'Rect zone' }).click();
+  await canvas.click({ position: { x: 200, y: 150 } });
+  await canvas.click({ position: { x: 640, y: 450 } });
+
+  await page.locator('.side-panel-tab', { hasText: 'Zones' }).click();
+  await expect(page.locator('.zone-lengths')).toHaveCount(1);
+
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(page.locator('.zone-lengths')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(page.locator('.zone-lengths')).toHaveCount(1);
+});

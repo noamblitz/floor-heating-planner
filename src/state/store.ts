@@ -1,5 +1,7 @@
 import { create, type StateCreator } from 'zustand';
 import { createJSONStorage, persist, type PersistOptions } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
+import { temporal } from 'zundo';
 import {
   Background,
   CalibrationState,
@@ -1254,7 +1256,132 @@ const persistOptions: PersistOptions<StoreState, PersistedStoreState> = {
   merge: (persistedState, currentState) => mergePersistedStoreState(persistedState, currentState),
 };
 
-export const createUfhStore = () =>
-  create<StoreState>()(persist<StoreState, [], [], PersistedStoreState>(createStoreState, persistOptions));
+/**
+ * The document fields undo/redo tracks. View state (zoom/pan), tool state and
+ * in-progress gestures (half-drawn polygons, live calibration) stay untouched:
+ * undoing your work shouldn't also undo where you're looking.
+ */
+export type TrackedState = Pick<
+  StoreState,
+  | 'maxCircuitLengthM'
+  | 'defaultSpacingMm'
+  | 'supplyTempC'
+  | 'returnTempC'
+  | 'flowLpmPer100m'
+  | 'background'
+  | 'zones'
+  | 'manifold'
+>;
+
+function trackDocumentState(state: StoreState): TrackedState {
+  return {
+    maxCircuitLengthM: state.maxCircuitLengthM,
+    defaultSpacingMm: state.defaultSpacingMm,
+    supplyTempC: state.supplyTempC,
+    returnTempC: state.returnTempC,
+    flowLpmPer100m: state.flowLpmPer100m,
+    background: state.background,
+    zones: state.zones,
+    manifold: state.manifold,
+  };
+}
+
+/**
+ * One history entry per user gesture, not per store write. A vertex drag or a
+ * number input emits a write every frame/keystroke; entries that close together
+ * are one gesture, and the entry we keep is the snapshot from before the burst
+ * started — undo then rewinds the whole gesture at once.
+ */
+export const UNDO_GESTURE_WINDOW_MS = 300;
+
+interface GestureGrouper {
+  wrap: <A extends unknown[]>(record: (...args: A) => void) => (...args: A) => void;
+  /** Commit a pending gesture right now (called before undo/redo). */
+  flush: () => void;
+  /** Drop a pending gesture without recording (used at hydration). */
+  cancel: () => void;
+}
+
+function createGestureGrouper(windowMs: number): GestureGrouper {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let commit: (() => void) | null = null;
+
+  const settle = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+  };
+
+  return {
+    wrap: (record) => (...args) => {
+      // Keep the FIRST pre-state of the burst: that is the document as it was
+      // before the gesture began.
+      if (!commit) commit = () => record(...args);
+      settle();
+      timer = setTimeout(() => {
+        const pending = commit;
+        commit = null;
+        timer = null;
+        pending?.();
+      }, windowMs);
+    },
+    flush: () => {
+      settle();
+      const pending = commit;
+      commit = null;
+      pending?.();
+    },
+    cancel: () => {
+      settle();
+      commit = null;
+    },
+  };
+}
+
+const gestureControls = new WeakMap<object, GestureGrouper>();
+
+export const createUfhStore = () => {
+  const gesture = createGestureGrouper(UNDO_GESTURE_WINDOW_MS);
+  const store = create<StoreState>()(
+    temporal<StoreState, [], [['zustand/persist', PersistedStoreState]], TrackedState>(
+      persist<StoreState, [['temporal', unknown]], [], PersistedStoreState>(
+        createStoreState,
+        persistOptions,
+      ),
+      {
+        partialize: trackDocumentState,
+        equality: shallow,
+        limit: 100,
+        handleSet: gesture.wrap,
+      },
+    ),
+  );
+  gestureControls.set(store, gesture);
+  // localStorage hydration runs synchronously through the temporal middleware
+  // during create(); it is loading a document, not editing one, so it must not
+  // become the first undo entry.
+  gesture.cancel();
+  store.temporal.getState().clear();
+  return store;
+};
 
 export const useStore = createUfhStore();
+
+export type UfhStore = ReturnType<typeof createUfhStore>;
+
+/** Undo the last completed gesture (committing any still-pending one first). */
+export function undoDocument(store: UfhStore = useStore): void {
+  gestureControls.get(store)?.flush();
+  store.temporal.getState().undo();
+}
+
+export function redoDocument(store: UfhStore = useStore): void {
+  // A pending gesture means new edits happened after the last undo; committing
+  // it clears futureStates anyway, so just flush and let redo no-op naturally.
+  gestureControls.get(store)?.flush();
+  store.temporal.getState().redo();
+}
+
+/** Test hook: commit a pending gesture without waiting out the window. */
+export function flushHistoryGesture(store: UfhStore = useStore): void {
+  gestureControls.get(store)?.flush();
+}
