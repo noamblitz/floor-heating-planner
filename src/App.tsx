@@ -2,8 +2,16 @@ import { useCallback, useEffect } from 'react';
 import Canvas from './components/Canvas';
 import SidePanel from './components/SidePanel';
 import TopToolbar from './components/TopToolbar';
-import { useStore } from './state/store';
+import { redoDocument, undoDocument, useStore } from './state/store';
 import './App.css';
+
+/** Typing in a field must keep the browser's native text undo. */
+function isEditableTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+  );
+}
 
 export default function App() {
   const toolMode = useStore((state) => state.toolMode);
@@ -14,6 +22,24 @@ export default function App() {
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !isEditableTarget(event.target)) {
+        const key = event.key.toLowerCase();
+        if (key === 'z') {
+          event.preventDefault();
+          if (event.shiftKey) {
+            redoDocument();
+          } else {
+            undoDocument();
+          }
+          return;
+        }
+        if (key === 'y') {
+          event.preventDefault();
+          redoDocument();
+          return;
+        }
+      }
+
       if (event.key === 'Enter' && toolMode === 'drawZone') {
         closeZone();
       }
