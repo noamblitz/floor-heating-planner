@@ -47,9 +47,6 @@ export default function ZoneCard({ zone, isSelected, maxCircuitLengthM }: Props)
   // Lengths are stored in mm and quoted in metres, like every pipe schedule.
   const totalLength = mmToMeters(zone.spiralLengthMm + zone.leaderLengthMm);
   const isOverLimit = totalLength > maxCircuitLengthM;
-  // Sized from the spiral alone: leaders aren't known for the pieces yet, and
-  // the split is re-measured with the real generator anyway.
-  const suggestedCircuits = Math.max(2, Math.ceil(mmToMeters(zone.spiralLengthMm) / maxCircuitLengthM));
 
   const commitName = () => {
     const nextName = nameValue.trim() || zone.name;
@@ -206,7 +203,7 @@ export default function ZoneCard({ zone, isSelected, maxCircuitLengthM }: Props)
                 setSplitMessage(result.ok ? null : result.message);
               }}
             >
-              <Scissors /> Split into {suggestedCircuits} circuits
+              <Scissors /> Split into circuits
             </button>
             {splitMessage && <div className="warning">{splitMessage}</div>}
           </>
