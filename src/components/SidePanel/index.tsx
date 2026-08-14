@@ -86,7 +86,7 @@ export default function SidePanel() {
             try {
                 const parsed = JSON.parse(loadEvent.target?.result as string);
                 if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.zones)) {
-                    setProjectError('Not a valid Floor Heating Planner project file.');
+                    setProjectError('Not a valid UFH Designer project file.');
                     return;
                 }
                 if (!window.confirm('Loading a project replaces your current work. Continue?')) return;
@@ -96,7 +96,7 @@ export default function SidePanel() {
                 );
                 window.location.reload();
             } catch (error) {
-                setProjectError('Failed to load project file. Make sure it is a valid exported Floor Heating Planner file.');
+                setProjectError('Failed to load project file. Make sure it is a valid exported UFH Designer file.');
                 console.error(error);
             }
         };
@@ -198,7 +198,7 @@ export default function SidePanel() {
     return (
         <div className="side-panel">
             <div className="panel-header">
-                <h1><Thermometer /> Floor Heating Planner</h1>
+                <h1><Thermometer /> UFH Designer</h1>
             </div>
 
             <div className="side-panel-tabs">
