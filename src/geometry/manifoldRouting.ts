@@ -146,3 +146,39 @@ export function clampPointToManifoldEdge(
     clampManifoldOffset(manifold, zones, projectPointOntoManifold(manifold, point)),
   );
 }
+
+/** Wrap any angle into [0, 360). */
+export function normalizeAngleDeg(degrees: number): number {
+  const wrapped = degrees % 360;
+  return wrapped < 0 ? wrapped + 360 : wrapped;
+}
+
+/**
+ * Pointer distances closer to the centre than this give no reliable direction —
+ * a couple of pixels of hand wobble would swing the angle wildly, so the drag
+ * keeps the previous rotation instead.
+ */
+export const ROTATION_DEAD_ZONE_MM = 30;
+
+/** Within this of a 45° multiple, the rotation clicks onto it: manifolds hang square on walls far more often than not. */
+export const ROTATION_SNAP_TOLERANCE_DEG = 6;
+
+/**
+ * Rotation that points the manifold's grip handle at `pointer`, both in world
+ * millimetres. 0° = handle straight up (screen-y down). Working in world
+ * coordinates is the point: deriving the angle from the handle's position in
+ * the group's own (already rotated) frame feeds the rotation back into itself
+ * and the manifold spins away under the cursor.
+ *
+ * Returns null inside the dead zone: the caller should keep the current angle.
+ */
+export function manifoldAngleTowardPointer(center: Point, pointer: Point): number | null {
+  const dx = pointer.x - center.x;
+  const dy = pointer.y - center.y;
+  if (Math.hypot(dx, dy) < ROTATION_DEAD_ZONE_MM) return null;
+
+  const angle = normalizeAngleDeg((Math.atan2(dy, dx) * 180) / Math.PI + 90);
+  const nearest45 = normalizeAngleDeg(Math.round(angle / 45) * 45);
+  const distance = Math.abs(angle - nearest45);
+  return Math.min(distance, 360 - distance) <= ROTATION_SNAP_TOLERANCE_DEG ? nearest45 : angle;
+}

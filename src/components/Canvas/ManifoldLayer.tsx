@@ -2,7 +2,7 @@ import { memo, useMemo } from 'react';
 import { Circle, Group, Layer, Rect, Text } from 'react-konva';
 import { Manifold, Zone } from '../../types';
 import { useStore } from '../../state/store';
-import { getManifoldLayout } from '../../geometry/manifoldRouting';
+import { getManifoldLayout, manifoldAngleTowardPointer } from '../../geometry/manifoldRouting';
 import { canvas } from '../../theme';
 
 interface Props {
@@ -21,11 +21,6 @@ const HANDLE_RADIUS_PX = 5;
 const HANDLE_OFFSET_PX = 18;
 const LABEL_FONT_MM = 90;
 const BODY_CORNER_RADIUS_MM = 40;
-
-function normalizeAngle(degrees: number): number {
-  const wrapped = degrees % 360;
-  return wrapped < 0 ? wrapped + 360 : wrapped;
-}
 
 function ManifoldLayer({ manifold, zones, pxPerMm }: Props) {
   const updateManifoldPosition = useStore((state) => state.updateManifoldPosition);
@@ -91,16 +86,36 @@ function ManifoldLayer({ manifold, zones, pxPerMm }: Props) {
           strokeScaleEnabled={false}
           draggable
           onDragMove={(event) => {
-            const pointer = event.target.position();
-            const dx = pointer.x - width / 2;
-            const dy = pointer.y - height / 2;
-            const angle = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
-            setManifoldRotation(normalizeAngle(angle));
+            // The handle never actually travels — it is pinned back every move
+            // and only steers the group's rotation.
             event.target.position({ x: width / 2, y: -handleOffset });
+
+            /*
+             * The angle must come from world coordinates, not from the
+             * handle's position inside the group: the group's frame carries
+             * the current rotation, so an angle read there and applied as the
+             * new absolute rotation feeds back into itself and the manifold
+             * spins away under the cursor.
+             */
+            const stage = event.target.getStage();
+            const layer = event.target.getLayer();
+            const pointer = stage?.getPointerPosition();
+            if (!stage || !layer || !pointer) return;
+            const world = layer.getAbsoluteTransform().copy().invert().point(pointer);
+            const angle = manifoldAngleTowardPointer({ x, y }, world);
+            if (angle !== null) setManifoldRotation(angle);
           }}
           onDragEnd={(event) => {
             event.cancelBubble = true;
             event.target.position({ x: width / 2, y: -handleOffset });
+          }}
+          onMouseEnter={(event) => {
+            const container = event.target.getStage()?.container();
+            if (container) container.style.cursor = 'grab';
+          }}
+          onMouseLeave={(event) => {
+            const container = event.target.getStage()?.container();
+            if (container) container.style.cursor = '';
           }}
         />
         <Text
