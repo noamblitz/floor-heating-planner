@@ -89,6 +89,8 @@ interface StoreState {
   defaultSpacingMm: number;
   /** Keep-out margin from the zone boundary that new zones start with, mm. */
   defaultPaddingMm: number;
+  /** Extra pipe bought on top of each circuit's computed length, percent. */
+  purchaseSafetyPct: number;
   /** Flow-water supply temperature at the manifold, °C. */
   supplyTempC: number;
   /** Flow-water return temperature at the manifold, °C. */
@@ -190,6 +192,7 @@ interface StoreState {
   setMaxCircuitLength: (m: number) => void;
   setDefaultSpacing: (mm: number) => void;
   setDefaultPadding: (mm: number) => void;
+  setPurchaseSafetyPct: (pct: number) => void;
   /**
    * Fill the project defaults for a low-temperature heat-pump system: tight
    * 100 mm spacing, 150 mm wall padding, 100 m loops, 35/30 °C water. Existing
@@ -237,6 +240,8 @@ export interface PersistedStoreState {
   defaultSpacingMm: number;
   /** Absent in older saves; merge falls back to the built-in default. */
   defaultPaddingMm?: number;
+  /** Absent in older saves; merge falls back to the built-in default. */
+  purchaseSafetyPct?: number;
   supplyTempC: number;
   returnTempC: number;
   flowLpmPer100m: number;
@@ -734,6 +739,7 @@ export function partializeStoreState(state: StoreState): PersistedStoreState {
     maxCircuitLengthM: state.maxCircuitLengthM,
     defaultSpacingMm: state.defaultSpacingMm,
     defaultPaddingMm: state.defaultPaddingMm,
+    purchaseSafetyPct: state.purchaseSafetyPct,
     supplyTempC: state.supplyTempC,
     returnTempC: state.returnTempC,
     flowLpmPer100m: state.flowLpmPer100m,
@@ -779,6 +785,7 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
   maxCircuitLengthM: 100,
   defaultSpacingMm: 150,
   defaultPaddingMm: DEFAULT_ZONE_PADDING_MM,
+  purchaseSafetyPct: 5,
   supplyTempC: 40,
   returnTempC: 35,
   flowLpmPer100m: 2,
@@ -1220,6 +1227,8 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
 
   setDefaultPadding: (mm) => set({ defaultPaddingMm: Math.max(0, mm) }),
 
+  setPurchaseSafetyPct: (pct) => set({ purchaseSafetyPct: Math.max(0, Math.min(50, pct)) }),
+
   applyHeatPumpPreset: () =>
     set({
       defaultSpacingMm: HEAT_PUMP_PRESET.defaultSpacingMm,
@@ -1383,6 +1392,7 @@ export type TrackedState = Pick<
   | 'maxCircuitLengthM'
   | 'defaultSpacingMm'
   | 'defaultPaddingMm'
+  | 'purchaseSafetyPct'
   | 'supplyTempC'
   | 'returnTempC'
   | 'flowLpmPer100m'
@@ -1396,6 +1406,7 @@ function trackDocumentState(state: StoreState): TrackedState {
     maxCircuitLengthM: state.maxCircuitLengthM,
     defaultSpacingMm: state.defaultSpacingMm,
     defaultPaddingMm: state.defaultPaddingMm,
+    purchaseSafetyPct: state.purchaseSafetyPct,
     supplyTempC: state.supplyTempC,
     returnTempC: state.returnTempC,
     flowLpmPer100m: state.flowLpmPer100m,
