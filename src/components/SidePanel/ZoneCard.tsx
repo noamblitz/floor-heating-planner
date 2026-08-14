@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MoveHorizontal, MoveVertical, Pencil, Trash2, TriangleAlert } from 'lucide-react';
+import { MoveHorizontal, MoveVertical, Pencil, Scissors, Trash2, TriangleAlert } from 'lucide-react';
 import { SpiralStartDirection, Zone, ZoneConnectionCorner } from '../../types';
 import { useStore } from '../../state/store';
 import EditableSelect from './EditableSelect';
@@ -38,13 +38,18 @@ export default function ZoneCard({ zone, isSelected, maxCircuitLengthM }: Props)
     updateZoneStartDirection,
     updateZoneName,
     setToolMode,
+    splitZone,
   } = useStore();
   const [editingName, setEditingName] = useState(false);
   const [nameValue, setNameValue] = useState(zone.name);
+  const [splitMessage, setSplitMessage] = useState<string | null>(null);
 
   // Lengths are stored in mm and quoted in metres, like every pipe schedule.
   const totalLength = mmToMeters(zone.spiralLengthMm + zone.leaderLengthMm);
   const isOverLimit = totalLength > maxCircuitLengthM;
+  // Sized from the spiral alone: leaders aren't known for the pieces yet, and
+  // the split is re-measured with the real generator anyway.
+  const suggestedCircuits = Math.max(2, Math.ceil(mmToMeters(zone.spiralLengthMm) / maxCircuitLengthM));
 
   const commitName = () => {
     const nextName = nameValue.trim() || zone.name;
@@ -189,7 +194,23 @@ export default function ZoneCard({ zone, isSelected, maxCircuitLengthM }: Props)
           <span>Total:</span>
           <span>{totalLength.toFixed(1)} m</span>
         </div>
-        {isOverLimit && <div className="warning"><TriangleAlert /> Exceeds {maxCircuitLengthM} m limit!</div>}
+        {isOverLimit && (
+          <>
+            <div className="warning"><TriangleAlert /> Exceeds {maxCircuitLengthM} m limit!</div>
+            <button
+              className="btn split-zone-btn"
+              title="Replace this zone with balanced pieces whose spirals each stay within the circuit budget. Each piece is a normal zone with its own manifold connection."
+              onClick={(event) => {
+                event.stopPropagation();
+                const result = splitZone(zone.id);
+                setSplitMessage(result.ok ? null : result.message);
+              }}
+            >
+              <Scissors /> Split into {suggestedCircuits} circuits
+            </button>
+            {splitMessage && <div className="warning">{splitMessage}</div>}
+          </>
+        )}
       </div>
     </div>
   );
