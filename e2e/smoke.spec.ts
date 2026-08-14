@@ -42,6 +42,27 @@ test('place manifold, draw a rect zone, and get a spiral with a real length', as
   expect(spiralMeters).toBeGreaterThan(10);
 });
 
+test('polygon zone drawn with sloppy clicks still gets a spiral', async ({ page }) => {
+  const canvas = page.locator('.konvajs-content');
+  await page.getByRole('button', { name: 'Polygon zone' }).click();
+
+  // Corners deliberately off by up to ~9 px (≈90 mm) — the way a human
+  // actually clicks. Draw-time snapping must straighten every edge.
+  await canvas.click({ position: { x: 203, y: 148 } });
+  await canvas.click({ position: { x: 648, y: 157 } });
+  await canvas.click({ position: { x: 641, y: 452 } });
+  await canvas.click({ position: { x: 196, y: 443 } });
+  // Close by clicking back on the first vertex.
+  await canvas.click({ position: { x: 205, y: 151 } });
+
+  await page.locator('.side-panel-tab', { hasText: 'Zones' }).click();
+  const lengths = page.locator('.zone-lengths').first();
+  await expect(lengths).toBeVisible();
+  const text = (await lengths.textContent()) ?? '';
+  const spiralMeters = Number(/spiral\s+([\d.]+)m/.exec(text)?.[1]);
+  expect(spiralMeters).toBeGreaterThan(10);
+});
+
 test('undo removes a drawn zone, redo restores it', async ({ page }) => {
   const canvas = page.locator('.konvajs-content');
   await page.getByRole('button', { name: 'Rect zone' }).click();

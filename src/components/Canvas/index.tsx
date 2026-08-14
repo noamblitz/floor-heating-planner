@@ -4,6 +4,7 @@ import { Arrow, Circle, Layer, Line, Rect, Stage, Text } from 'react-konva';
 import { useStore } from '../../state/store';
 import { getSpiralStubs, roundPathCorners } from '../../geometry/spiral';
 import { mm2ToSquareMeters } from '../../geometry/length';
+import { closingPath, snapOrthogonal } from '../../geometry/polygonDrawing';
 import {
   leaderBendRadiusMm,
   leaderPairPitchMm,
@@ -26,6 +27,8 @@ import { canvas } from '../../theme';
 const PANEL_WIDTH = 320;
 const TOP_TOOLBAR_HEIGHT = 44;
 const ZOOM_FACTOR = 1.15;
+/** Clicking within this screen distance of the first vertex closes the polygon. */
+const CLOSE_CLICK_RADIUS_PX = 12;
 
 export default function Canvas() {
   const stageRef = useRef<Konva.Stage>(null);
@@ -114,6 +117,19 @@ export default function Canvas() {
     }
 
     if (toolMode === 'drawZone') {
+      // Clicking back on the first vertex closes the ring — and because a
+      // double-click's two plain clicks arrive first, this also closes before
+      // any stray double-click points can land.
+      const first = drawingPoints[0];
+      if (
+        drawingPoints.length >= 3 &&
+        first &&
+        Math.hypot(position.x - first.x, position.y - first.y) < CLOSE_CLICK_RADIUS_PX / pxPerMm
+      ) {
+        closeZone();
+        setMousePos(null);
+        return;
+      }
       addDrawingPoint(position);
       return;
     }
@@ -158,9 +174,12 @@ export default function Canvas() {
     addMeasurePoint,
     addRoutePoint,
     calibration.active,
+    closeZone,
     drawRectStart,
+    drawingPoints,
     finishDrawRect,
     getPointerPos,
+    pxPerMm,
     routing,
     selectZone,
     setManifold,
@@ -168,12 +187,6 @@ export default function Canvas() {
     startDrawRect,
     toolMode,
   ]);
-
-  const handleStageDblClick = useCallback(() => {
-    if (toolMode === 'drawZone') {
-      closeZone();
-    }
-  }, [closeZone, toolMode]);
 
   // Background panning is a press-drag-release on the stage itself rather than a draggable
   // Konva node: a DXF's thin lines are near-impossible to grab, so the whole canvas is the
@@ -197,6 +210,11 @@ export default function Canvas() {
       }
       return;
     }
+    if (toolMode === 'drawZone' && drawingPoints.length > 0) {
+      const pos = getPointerPos();
+      if (pos) setMousePos(pos);
+      return;
+    }
     if (toolMode === 'drawRect' && drawRectStart) {
       const pos = getPointerPos();
       if (pos) setMousePos(pos);
@@ -212,7 +230,7 @@ export default function Canvas() {
       const pos = getPointerPos();
       if (pos) setMousePos(pos);
     }
-  }, [drawRectStart, getPointerPos, measurement, moveBackground, routing, toolMode]);
+  }, [drawRectStart, drawingPoints, getPointerPos, measurement, moveBackground, routing, toolMode]);
 
   const handleWheel = useCallback(
     (event: Konva.KonvaEventObject<WheelEvent>) => {
@@ -241,6 +259,25 @@ export default function Canvas() {
   );
 
   const drawingFlatPoints = drawingPoints.flatMap((point) => [point.x, point.y]);
+
+  /*
+   * Live guide for the polygon tool: the dashed edge shows where the NEXT
+   * click will actually land (orthogonally snapped), and near the first vertex
+   * it switches to previewing the closing path — including the corner the
+   * close will insert — so the committed outline never surprises.
+   */
+  const drawGuide = (() => {
+    if (toolMode !== 'drawZone' || drawingPoints.length === 0 || !mousePos) return null;
+    const first = drawingPoints[0];
+    const last = drawingPoints[drawingPoints.length - 1];
+    const nearStart =
+      drawingPoints.length >= 3 &&
+      Math.hypot(mousePos.x - first.x, mousePos.y - first.y) < CLOSE_CLICK_RADIUS_PX / pxPerMm;
+    if (nearStart) {
+      return { kind: 'close' as const, path: closingPath(drawingPoints), first };
+    }
+    return { kind: 'edge' as const, last, snapped: snapOrthogonal(last, mousePos) };
+  })();
 
   const cursor =
     calibration.active ||
@@ -309,7 +346,6 @@ export default function Canvas() {
       width={viewport.width}
       height={viewport.height}
       onClick={handleStageClick}
-      onDblClick={handleStageDblClick}
       onMouseDown={handleMouseDown}
       onMouseMove={handleMouseMove}
       onMouseUp={endBackgroundPan}
@@ -370,11 +406,57 @@ export default function Canvas() {
                 key={index}
                 x={point.x}
                 y={point.y}
-                radius={4}
+                radius={5 / pxPerMm}
                 fill={canvas.drawPreview}
                 listening={false}
               />
             ))}
+            {/* Snapped guide: the edge the next click will actually commit. */}
+            {drawGuide?.kind === 'edge' && (
+              <>
+                <Line
+                  points={[
+                    drawGuide.last.x,
+                    drawGuide.last.y,
+                    drawGuide.snapped.x,
+                    drawGuide.snapped.y,
+                  ]}
+                  stroke={canvas.drawPreview}
+                  strokeWidth={2}
+                  dash={[10, 6]}
+                  opacity={0.9}
+                  listening={false}
+                />
+                <Circle
+                  x={drawGuide.snapped.x}
+                  y={drawGuide.snapped.y}
+                  radius={5 / pxPerMm}
+                  stroke={canvas.drawPreview}
+                  strokeWidth={1.5 / pxPerMm}
+                  listening={false}
+                />
+              </>
+            )}
+            {/* Hovering the first vertex: show exactly how the ring will close. */}
+            {drawGuide?.kind === 'close' && (
+              <>
+                <Line
+                  points={drawGuide.path.flatMap((point) => [point.x, point.y])}
+                  stroke={canvas.drawCloseHint}
+                  strokeWidth={2}
+                  dash={[10, 6]}
+                  listening={false}
+                />
+                <Circle
+                  x={drawGuide.first.x}
+                  y={drawGuide.first.y}
+                  radius={9 / pxPerMm}
+                  stroke={canvas.drawCloseHint}
+                  strokeWidth={2 / pxPerMm}
+                  listening={false}
+                />
+              </>
+            )}
           </>
         )}
 
