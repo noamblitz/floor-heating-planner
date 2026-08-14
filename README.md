@@ -1,9 +1,10 @@
-# Floor Heating Planner
+# Underfloor Heating Designer — house fork
 
-Browser-only planner for underfloor (radiant floor) heating for our house: import a
-floorplan image, calibrate it to real-world scale, trace the rooms, and generate a
-counterflow-spiral pipe circuit per room — with real pipe lengths, circuit-length
-budgets (supply/return leads included), and installable output.
+A fork of [Underfloor Heating Designer](https://github.com/ArendJanKramer/underfloor-heating-designer)
+by Arend Jan Kramer, extended for planning our own house: import a floorplan image,
+calibrate it to real-world scale, trace the rooms, and generate a counterflow-spiral
+pipe circuit per room — with real pipe lengths, circuit-length budgets (supply/return
+leads included), and installable output.
 
 Everything runs client-side. Nothing is uploaded anywhere.
 

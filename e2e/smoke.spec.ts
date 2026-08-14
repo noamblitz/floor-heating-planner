@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('app loads with the drawing toolbar', async ({ page }) => {
-  await expect(page).toHaveTitle('Floor Heating Planner');
+  await expect(page).toHaveTitle('Underfloor Heating Designer');
   for (const label of ['Select', 'Manifold', 'Polygon zone', 'Rect zone', 'Route Leaders', 'Measure']) {
     await expect(page.getByRole('button', { name: label })).toBeVisible();
   }
