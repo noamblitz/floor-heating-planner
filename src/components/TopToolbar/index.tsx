@@ -8,7 +8,7 @@ function useToolHint(): string | null {
 
   switch (toolMode) {
     case 'drawZone':
-      return 'Click to add points. Double-click or Enter to close.';
+      return 'Click to add corners — every edge snaps straight. Click the first point (or press Enter) to close.';
     case 'drawRect':
       return 'Click first corner, then click opposite corner to create a rectangle zone.';
     case 'placeManifold':

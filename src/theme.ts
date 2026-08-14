@@ -71,6 +71,8 @@ export const canvas = {
 
   /** In-progress zone drawing and rectangle previews. */
   drawPreview: palette.amber600,
+  /** Polygon-close affordance: hovering the first vertex previews the closing path in this. */
+  drawCloseHint: palette.emerald600,
   /** The two-point scale calibration line. */
   calibration: palette.red600,
   /** The tape measure: distinct from every zone colour and from the calibration line. */

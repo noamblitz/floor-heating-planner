@@ -24,6 +24,7 @@ import {
   projectPointOntoManifold,
 } from '../geometry/manifoldRouting';
 import { isAxisAlignedRect, resizeRectFromCorner } from '../geometry/rect';
+import { CLICK_DEDUPE_PX, closingCorner, pointsCoincide, snapOrthogonal } from '../geometry/polygonDrawing';
 import { dxfBoundingBox } from '../geometry/dxfHelpers';
 import { ZONE_COLORS } from '../theme';
 import {
@@ -834,14 +835,29 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
     set({ manifold, routing: null, zones: recomputeZones(get().zones, manifold) });
   },
 
-  addDrawingPoint: (pt) => set((state) => ({ drawingPoints: [...state.drawingPoints, pt] })),
+  addDrawingPoint: (pt) =>
+    set((state) => {
+      const points = state.drawingPoints;
+      const last = points[points.length - 1];
+      // Snapped on the way in: the outline stays rectilinear by construction,
+      // which is the only shape the spiral generator accepts.
+      const snapped = last ? snapOrthogonal(last, pt) : pt;
+      // Repeat clicks in (nearly) the same screen spot — double-click habit,
+      // nervous clicking — must not become micro-edges. Screen-space tolerance
+      // so it means "same click" at every zoom.
+      if (last && pointsCoincide(last, snapped, CLICK_DEDUPE_PX / state.pxPerMm)) return state;
+      return { drawingPoints: [...points, snapped] };
+    }),
 
   closeZone: () => {
-    const { drawingPoints, zones, manifold, defaultSpacingMm } = get();
+    const { zones, manifold, defaultSpacingMm } = get();
+    let drawingPoints = get().drawingPoints;
     if (drawingPoints.length < 3) {
       set({ drawingPoints: [] });
       return;
     }
+    const corner = closingCorner(drawingPoints);
+    if (corner) drawingPoints = [...drawingPoints, corner];
 
     const colorIdx = zones.length % ZONE_COLORS.length;
     const id = `zone-${Date.now()}`;
