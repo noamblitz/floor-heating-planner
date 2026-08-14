@@ -699,3 +699,27 @@ input {
   margin-top: 6px;
   justify-content: center;
 }
+
+.shopping-cuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.shopping-cut {
+  background: #f8fafc;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+
+.shopping-cut-detail {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.shopping-copy-btn {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: center;
+}

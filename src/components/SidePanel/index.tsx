@@ -5,6 +5,7 @@ import {
     FolderOpen,
     Home,
     Flame,
+    ShoppingCart,
     Map,
     Move,
     RefreshCw,
@@ -20,6 +21,7 @@ import { mmToMeters } from '../../geometry/length';
 import { PIPE_BEND_RADIUS_MM } from '../../pipeSpec';
 import { UFH_STORE_STORAGE_KEY, partializeStoreState, useStore } from '../../state/store';
 import HeatTab from './HeatTab';
+import ShoppingTab from './ShoppingTab';
 import ZoneCard from './ZoneCard';
 
 const PROJECT_STORAGE_VERSION = 0;
@@ -62,7 +64,7 @@ export default function SidePanel() {
     const [calibrationDistance, setCalibrationDistance] = useState('1000');
     const [importError, setImportError] = useState<string | null>(null);
     const [projectError, setProjectError] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'setup' | 'zones' | 'heat'>('setup');
+    const [activeTab, setActiveTab] = useState<'setup' | 'zones' | 'heat' | 'shopping'>('setup');
 
     const handleSaveProject = () => {
         const persisted = partializeStoreState(useStore.getState());
@@ -219,6 +221,12 @@ export default function SidePanel() {
                     onClick={() => setActiveTab('heat')}
                 >
                     <Flame /> Heat
+                </button>
+                <button
+                    className={`side-panel-tab ${activeTab === 'shopping' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('shopping')}
+                >
+                    <ShoppingCart /> List
                 </button>
             </div>
 
@@ -430,6 +438,8 @@ export default function SidePanel() {
             )}
 
             {activeTab === 'heat' && <HeatTab />}
+
+            {activeTab === 'shopping' && <ShoppingTab />}
         </div>
     );
 }

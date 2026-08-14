@@ -86,6 +86,28 @@ test('over-budget room splits into circuits that each fit', async ({ page }) => 
   }
 });
 
+test('shopping list shows per-circuit cuts and totals', async ({ page }) => {
+  const canvas = page.locator('.konvajs-content');
+  await page.getByRole('button', { name: 'Rect zone' }).click();
+  await canvas.click({ position: { x: 200, y: 150 } });
+  await canvas.click({ position: { x: 640, y: 450 } });
+
+  await page.locator('.side-panel-tab', { hasText: 'List' }).click();
+
+  // One circuit: 4.4 × 3.0 m at 150 mm ≈ 80-90 m spiral → cut length with margin.
+  const cut = page.locator('.shopping-cut');
+  await expect(cut).toHaveCount(1);
+  await expect(cut.first()).toContainText(/cut \d+ m/);
+  await expect(page.locator('.grand-total')).toContainText(/Total pipe: \d+ m in 1 cuts/);
+  await expect(page.locator('.grand-total')).toContainText('1 port pairs');
+
+  // Raising the safety margin raises the cut length.
+  const before = Number(/cut (\d+) m/.exec((await cut.first().textContent()) ?? '')?.[1]);
+  await page.locator('.setting-row input[type="number"]').fill('20');
+  const after = Number(/cut (\d+) m/.exec((await cut.first().textContent()) ?? '')?.[1]);
+  expect(after).toBeGreaterThan(before);
+});
+
 test('undo removes a drawn zone, redo restores it', async ({ page }) => {
   const canvas = page.locator('.konvajs-content');
   await page.getByRole('button', { name: 'Rect zone' }).click();
