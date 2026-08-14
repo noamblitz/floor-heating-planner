@@ -73,7 +73,7 @@ test('over-budget room splits into circuits that each fit', async ({ page }) => 
   await page.locator('.side-panel-tab', { hasText: 'Zones' }).click();
   await expect(page.locator('.zone-lengths.over-limit')).toHaveCount(1);
 
-  await page.getByRole('button', { name: /Split into \d+ circuits/ }).click();
+  await page.getByRole('button', { name: 'Split into circuits' }).click();
 
   // Multiple circuits now, and not a single one over budget.
   await expect(page.locator('.zone-lengths.over-limit')).toHaveCount(0);
