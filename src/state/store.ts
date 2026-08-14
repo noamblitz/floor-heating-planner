@@ -25,6 +25,7 @@ import {
 } from '../geometry/manifoldRouting';
 import { isAxisAlignedRect, resizeRectFromCorner } from '../geometry/rect';
 import { CLICK_DEDUPE_PX, closingCorner, pointsCoincide, snapOrthogonal } from '../geometry/polygonDrawing';
+import { splitPolygonForBudget } from '../geometry/zoneSplitting';
 import { dxfBoundingBox } from '../geometry/dxfHelpers';
 import { ZONE_COLORS } from '../theme';
 import {
@@ -131,6 +132,11 @@ interface StoreState {
   finishDrawRect: (pt: Point) => void;
   cancelDrawRect: () => void;
   deleteZone: (id: string) => void;
+  /**
+   * Replace an over-budget zone with balanced pieces whose spirals each fit
+   * the circuit budget. Returns why nothing happened when it can't.
+   */
+  splitZone: (id: string) => { ok: boolean; message: string };
   selectZone: (id: string | null) => void;
   updateZoneSpacing: (id: string, spacingMm: number) => void;
   updateZonePadding: (id: string, paddingMm: number) => void;
@@ -1293,6 +1299,62 @@ const createStoreState: StateCreator<StoreState, [], []> = (set, get) => ({
       stageX: viewportWidth / 2 - ((bounds.minX + bounds.maxX) / 2) * pxPerMm,
       stageY: viewportHeight / 2 - ((bounds.minY + bounds.maxY) / 2) * pxPerMm,
     });
+  },
+
+  splitZone: (zoneId) => {
+    const { zones, manifold, maxCircuitLengthM } = get();
+    const zone = zones.find((z) => z.id === zoneId);
+    if (!zone) return { ok: false, message: 'Zone not found.' };
+
+    // Acceptance is by the real generator, not an area estimate: measure a
+    // candidate piece exactly as it would be recomputed once it is a zone.
+    const measure = (points: Point[]): number => {
+      const candidate: Zone = {
+        ...zone,
+        polygon: { points },
+        spiral: null,
+        leaderWaypoints: null,
+        manifoldPortOffsetMm: null,
+      };
+      const computed = recomputeSpiral(candidate, manifold);
+      return computed.spiral && computed.spiral.length > 0 ? computed.spiralLengthMm : 0;
+    };
+
+    const result = splitPolygonForBudget(
+      zone.polygon.points,
+      measure,
+      maxCircuitLengthM * 1000,
+    );
+    if (!result.ok) return { ok: false, message: result.reason };
+
+    const suffix = (index: number) => String.fromCharCode(65 + index); // A, B, C…
+    const newZones = result.pieces.map((points, index) =>
+      recomputeSpiral(
+        {
+          ...zone,
+          id: `zone-${Date.now()}-${index}`,
+          name: `${zone.name} ${suffix(index)}`,
+          color: ZONE_COLORS[(zones.length + index) % ZONE_COLORS.length],
+          polygon: { points },
+          spiral: null,
+          spiralLengthMm: 0,
+          leaderLengthMm: 0,
+          areaMm2: 0,
+          leaderWaypoints: null,
+          manifoldPortOffsetMm: null,
+        },
+        manifold,
+      ),
+    );
+
+    set({
+      zones: zones.flatMap((z) => (z.id === zoneId ? newZones : [z])),
+      selectedZoneId: newZones[0].id,
+    });
+    return {
+      ok: true,
+      message: `Split into ${newZones.length} circuits.`,
+    };
   },
 
   recomputeZoneSpiral: (zoneId) => {

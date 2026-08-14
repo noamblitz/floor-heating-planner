@@ -63,6 +63,29 @@ test('polygon zone drawn with sloppy clicks still gets a spiral', async ({ page 
   expect(spiralMeters).toBeGreaterThan(10);
 });
 
+test('over-budget room splits into circuits that each fit', async ({ page }) => {
+  const canvas = page.locator('.konvajs-content');
+  // 9 × 5 m at 10 mm/px and 150 mm spacing ≈ 300 m of pipe — way over 100 m.
+  await page.getByRole('button', { name: 'Rect zone' }).click();
+  await canvas.click({ position: { x: 120, y: 150 } });
+  await canvas.click({ position: { x: 1020, y: 650 } });
+
+  await page.locator('.side-panel-tab', { hasText: 'Zones' }).click();
+  await expect(page.locator('.zone-lengths.over-limit')).toHaveCount(1);
+
+  await page.getByRole('button', { name: /Split into \d+ circuits/ }).click();
+
+  // Multiple circuits now, and not a single one over budget.
+  await expect(page.locator('.zone-lengths.over-limit')).toHaveCount(0);
+  expect(await page.locator('.zone-lengths').count()).toBeGreaterThanOrEqual(3);
+
+  for (const text of await page.locator('.zone-lengths').allTextContents()) {
+    const total = Number(/Total:([\d.]+)m/.exec(text.replace(/\s/g, ''))?.[1]);
+    expect(total).toBeGreaterThan(0);
+    expect(total).toBeLessThanOrEqual(100);
+  }
+});
+
 test('undo removes a drawn zone, redo restores it', async ({ page }) => {
   const canvas = page.locator('.konvajs-content');
   await page.getByRole('button', { name: 'Rect zone' }).click();
